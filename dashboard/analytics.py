@@ -19,6 +19,7 @@ EVENT_LABELS = {
     "quote_open": "Opened the quote form",
     "email_click": "Clicked the email address",
     "phone_click": "Clicked the phone number",
+    "whatsapp_click": "Opened WhatsApp",
     "social_click": "Clicked a social link",
     "checkatrade_click": "Clicked Checkatrade",
 }

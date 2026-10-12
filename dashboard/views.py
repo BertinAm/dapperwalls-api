@@ -37,7 +37,7 @@ from .tracking import classify, get_location, is_bot, parse_user_agent, request_
 logger = logging.getLogger("enquiries")
 
 USERNAME_RE = re.compile(r"[\w.@+-]{1,150}")
-EVENT_NAMES = {"quote_open", "email_click", "phone_click", "social_click", "checkatrade_click"}
+EVENT_NAMES = {"quote_open", "email_click", "phone_click", "whatsapp_click", "social_click", "checkatrade_click"}
 COLLECT_PER_HOUR = 600
 
 
