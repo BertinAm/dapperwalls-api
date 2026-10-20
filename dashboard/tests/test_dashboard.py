@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -346,3 +347,85 @@ class OverviewTests(DashboardTestCase):
         self.assertEqual(data["countries"][0], {"country": "GB", "value": 1})
         self.assertEqual(data["logins"]["totals"]["success"], 1)
         self.assertEqual([f["value"] for f in data["funnel"]], [1, 1, 1, 0])
+
+
+MF = dict(MOUSEFLOW_EMAIL="owner@example.com", MOUSEFLOW_API_KEY="test-key", MOUSEFLOW_WEBSITE_ID="abc-123", MOUSEFLOW_REGION="eu")
+
+
+class BehaviourTests(DashboardTestCase):
+    """Visitor behaviour page: Mouseflow recordings and heatmap page stats."""
+
+    def fake_api(self, responses, calls):
+        from dashboard import mouseflow
+
+        def _get(cfg, path, params):
+            calls.append((cfg["region"], path, params))
+            value = responses[path]
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        return mock.patch.object(mouseflow, "_get", side_effect=_get)
+
+    def test_staff_only(self):
+        self.assertEqual(self.api("get", "/api/admin/behaviour/").status_code, 401)
+        self.sign_in("someone")
+        self.assertIn(self.api("get", "/api/admin/behaviour/").status_code, (401, 403))
+
+    def test_not_configured(self):
+        self.sign_in()
+        data = self.api("get", "/api/admin/behaviour/").json()
+        self.assertEqual(data["configured"], False)
+        self.assertEqual(data["days"], 7)
+
+    @override_settings(**MF)
+    def test_recordings_and_pages(self):
+        recordings = {
+            "count": 42,
+            "recordings": [
+                {"id": "r1", "created": "2026-10-19T10:00:00", "duration": 95000, "engagementTime": 60000, "pages": 3,
+                 "device": "Phone", "country": "gb", "city": "Manchester", "entryPage": "/", "friction": 1.5,
+                 "playbackUrl": "https://app.mouseflow.com/websites/abc-123/recordings/r1/play"},
+                {"id": "r2", "duration": 25000, "pages": 1, "device": "Desktop", "country": "GB",
+                 "playbackUrl": "javascript:alert(1)"},
+            ],
+        }
+        pages = {"pages": [
+            {"displayUrl": "/privacy/", "title": "Privacy", "views": 3, "scroll": 40, "clicks": 1, "visitTime": 20000},
+            {"displayUrl": "/", "title": "Home", "views": 40, "scroll": 63.4, "clicks": 4.2, "visitTime": 70000, "exit": 12},
+        ]}
+        calls = []
+        self.sign_in()
+        with self.fake_api({"/recordings": recordings, "/pagelist": pages}, calls):
+            data = self.api("get", "/api/admin/behaviour/?days=30").json()
+            again = self.api("get", "/api/admin/behaviour/?days=30").json()
+        self.assertEqual(data, again)
+        self.assertEqual(len(calls), 2, "second request is served from the cache")
+        self.assertEqual(calls[0][0], "eu")
+        self.assertIn("fromdate", calls[0][2])
+        self.assertTrue(data["configured"])
+        self.assertEqual(data["total_recordings"], 42)
+        self.assertEqual(data["avg_duration_s"], 60)
+        self.assertEqual(data["avg_pages"], 2.0)
+        first = data["recordings"][0]
+        self.assertEqual((first["duration_s"], first["country"], first["device"]), (95, "GB", "Phone"))
+        self.assertTrue(first["watch_url"].startswith("https://app.mouseflow.com/"))
+        self.assertEqual(data["recordings"][1]["watch_url"], "", "only https links into Mouseflow are passed on")
+        self.assertEqual([p["url"] for p in data["pages"]], ["/", "/privacy/"], "busiest page first")
+        self.assertEqual(data["pages"][0]["scroll_pct"], 63)
+        self.assertEqual(data["devices"], [{"device": "Phone", "value": 1}, {"device": "Desktop", "value": 1}])
+
+    @override_settings(**MF)
+    def test_mouseflow_down(self):
+        from dashboard.mouseflow import MouseflowError
+
+        self.sign_in()
+        with self.fake_api({"/recordings": MouseflowError("down"), "/pagelist": {}}, []):
+            data = self.api("get", "/api/admin/behaviour/").json()
+        self.assertTrue(data["configured"])
+        self.assertIn("error", data)
+
+    def test_whatsapp_click_is_counted(self):
+        response = self.collect({"type": "event", "name": "whatsapp_click", "path": "/"})
+        self.assertIn(response.status_code, (200, 202, 204))
+        self.assertEqual(VisitEvent.objects.filter(name="whatsapp_click").count(), 1)

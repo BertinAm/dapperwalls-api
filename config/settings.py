@@ -207,6 +207,15 @@ TRUSTED_IP_HEADER_REQUIRES_CLOUDFLARE = env_bool("TRUSTED_IP_HEADER_REQUIRES_CLO
 # around the site to spam people with confirmation emails.
 REQUIRE_PROXY_TOKEN = env_bool("REQUIRE_PROXY_TOKEN", not DEBUG and not TESTING)
 
+# --- Mouseflow (heatmaps and session recordings) -----------------------------
+
+# Optional. With all three set, the dashboard's Visitor behaviour page reads
+# recordings and page stats from Mouseflow's API (see dashboard/mouseflow.py).
+MOUSEFLOW_EMAIL = env("MOUSEFLOW_EMAIL", "")
+MOUSEFLOW_API_KEY = env("MOUSEFLOW_API_KEY", "")
+MOUSEFLOW_WEBSITE_ID = env("MOUSEFLOW_WEBSITE_ID", "")
+MOUSEFLOW_REGION = env("MOUSEFLOW_REGION", "eu")
+
 # --- Enquiries --------------------------------------------------------------
 
 # Comma-separated: every address gets each new-enquiry notification.

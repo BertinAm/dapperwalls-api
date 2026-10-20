@@ -29,7 +29,7 @@ from enquiries.client_ip import get_client_ip, has_valid_proxy_token
 from enquiries.models import Enquiry
 from enquiries.validation import clean_text
 
-from . import analytics
+from . import analytics, mouseflow
 from .emails import send_password_reset
 from .models import DashboardSettings, LoginAttempt, VisitEvent
 from .tracking import classify, get_location, is_bot, parse_user_agent, request_visitor, site_hosts, _host
@@ -293,6 +293,18 @@ def overview(request):
         days = 30
     days = days if days in (7, 30, 90, 365) else 30
     return JsonResponse({"ok": True, **analytics.overview(days)})
+
+
+@require_http_methods(["GET"])
+@staff_api
+def behaviour(request):
+    """Mouseflow recordings and page stats (heatmaps), or how to connect it."""
+    try:
+        days = int(request.GET.get("days", 7))
+    except ValueError:
+        days = 7
+    days = days if days in (7, 30, 90) else 7
+    return JsonResponse({"ok": True, "days": days, **mouseflow.behaviour(days)})
 
 
 # --- Members (enquiries) -----------------------------------------------------------

@@ -9,6 +9,7 @@ urlpatterns = [
     re_path(r"^admin/login/?$", views.login_view, name="dash-login"),
     re_path(r"^admin/logout/?$", views.logout_view, name="dash-logout"),
     re_path(r"^admin/overview/?$", views.overview, name="dash-overview"),
+    re_path(r"^admin/behaviour/?$", views.behaviour, name="dash-behaviour"),
     re_path(r"^admin/enquiries/?$", views.enquiries, name="dash-enquiries"),
     re_path(r"^admin/enquiries/export/?$", views.enquiries_export, name="dash-enquiries-export"),
     re_path(r"^admin/enquiries/(?P<reference>DW-[A-Z0-9]{6})/?$", views.enquiry_detail, name="dash-enquiry"),
