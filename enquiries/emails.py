@@ -80,10 +80,23 @@ def _common_context(enquiry):
     }
 
 
+# First line the Venetian plaster page's "Request a quote" form puts in the message.
+QUOTE_MARKER = "QUOTE REQUEST"
+
+
+def is_quote_request(enquiry):
+    return (enquiry.message or "").lstrip().startswith(QUOTE_MARKER)
+
+
+def notification_subject(enquiry):
+    kind = "Quote request" if is_quote_request(enquiry) else "New enquiry"
+    return f"{kind} {enquiry.reference}: {enquiry.full_name}"
+
+
 def send_notification(enquiry):
     """Email the business about a new enquiry. Reply-To is the customer."""
     _send(
-        subject=f"New enquiry {enquiry.reference}: {enquiry.full_name}",
+        subject=notification_subject(enquiry),
         to=notify_recipients(),
         reply_to=enquiry.email,
         template="notification",

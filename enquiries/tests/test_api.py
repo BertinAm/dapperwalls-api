@@ -91,6 +91,13 @@ class HappyPathTests(EnquiryApiTestCase):
         self.assertIn("The DapperWalls team", confirmation.body)
         self.assertNotIn("—", confirmation.body)
 
+    def test_quote_request_gets_its_own_subject(self):
+        data = payload(message="QUOTE REQUEST through the Venetian plaster page.\nSpace: My home")
+        self.assertEqual(self.post(data).status_code, 201)
+        enquiry = Enquiry.objects.get()
+        notification = mail.outbox[0]
+        self.assertEqual(notification.subject, f"Quote request {enquiry.reference}: Ada Lovelace")
+
     def test_optional_fields_can_be_omitted(self):
         data = {
             "first_name": "Bo",
